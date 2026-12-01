@@ -15,6 +15,7 @@ UNIT_DIR = Path("/etc/systemd/system")
 
 
 def _require_linux() -> None:
+    """Raise RuntimeError explaining the Linux-only systemd requirement when the host is not Linux."""
     if platform.system() != "Linux":
         raise RuntimeError(
             "aecpd controls systemd units and only runs on Linux. "
@@ -23,6 +24,7 @@ def _require_linux() -> None:
 
 
 def _run(cmd: list[str], check: bool = True) -> subprocess.CompletedProcess[str]:
+    """Run a command capturing text output, raising RuntimeError with its stdout and stderr when it fails and check is enabled."""
     proc = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if check and proc.returncode != 0:
         raise RuntimeError(
@@ -49,22 +51,26 @@ def apply(units: dict[str, str] | None = None, unit_dir: Path | None = None) -> 
 
 
 def start(unit: str) -> None:
+    """Enable and start one systemd unit on Linux."""
     _require_linux()
     _run([SYSTEMCTL, "enable", "--now", unit])
 
 
 def stop(unit: str) -> None:
+    """Stop one systemd unit on Linux without raising on failure."""
     _require_linux()
     _run([SYSTEMCTL, "stop", unit], check=False)
 
 
 def is_active(unit: str) -> bool:
+    """Return True when systemctl reports the unit's state as active."""
     _require_linux()
     proc = _run([SYSTEMCTL, "is-active", unit], check=False)
     return proc.stdout.strip() == "active"
 
 
 def status() -> dict[str, str]:
+    """Return each rendered service unit (excluding the slice and target) mapped to its systemctl state, or unknown when systemctl prints none."""
     _require_linux()
     states: dict[str, str] = {}
     for name in render_units():
@@ -106,6 +112,7 @@ def health_checks(components: dict[str, Component] | None = None,
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Dispatch an aecpd command (apply, start, stop, status or purge), returning 0 on success, 1 on RuntimeError, or 2 for an unknown command."""
     argv = argv if argv is not None else sys.argv[1:]
     cmd = argv[0] if argv else "status"
     try:

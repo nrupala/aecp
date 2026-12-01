@@ -8,6 +8,7 @@ from aecp.gateway import app as gw
 
 @pytest.fixture()
 def client(monkeypatch):
+    """Build a TestClient for a gateway app with stubbed retriever, indexer and pinger, after resetting the cached embedder."""
     monkeypatch.setattr(gw, "_embedder", None)
     app = gw.make_app(
         solr_url="http://stub",
@@ -24,6 +25,7 @@ def client(monkeypatch):
 
 
 def test_healthz(client):
+    """Check /healthz returns 200 with ok status, Solr reported true, and a recognised embedder name."""
     r = client.get("/healthz")
     assert r.status_code == 200
     body = r.json()
@@ -33,6 +35,7 @@ def test_healthz(client):
 
 
 def test_index_and_chat_roundtrip(client):
+    """Check indexing one document reports one indexed, and a chat question answers citing that document with its score as the confidence."""
     r = client.post("/v1/index", json={"docs": [
         {"id": "d1", "title": "Pulsar durability",
          "body": "Pulsar persists messages with acknowledgment quorum."},
@@ -49,6 +52,7 @@ def test_index_and_chat_roundtrip(client):
 
 
 def test_chat_no_results(client, monkeypatch):
+    """Check chat with an empty retrieval result returns the no-indexed-knowledge answer and no sources."""
     app = gw.make_app(solr_url="http://stub", retriever=lambda vec, k: [],
                       indexer=lambda docs: 0, pinger=lambda: True)
     c = TestClient(app)
@@ -59,6 +63,7 @@ def test_chat_no_results(client, monkeypatch):
 
 
 def test_chat_rejects_empty_question():
+    """Check posting an empty question to /v1/chat is rejected with HTTP 422."""
     app = gw.make_app(solr_url="http://stub", retriever=lambda v, k: [],
                       indexer=lambda d: 0, pinger=lambda: True)
     c = TestClient(app)
@@ -67,6 +72,7 @@ def test_chat_rejects_empty_question():
 
 
 def test_degraded_health_when_solr_down():
+    """Check /healthz reports degraded status when the Solr pinger returns False."""
     app = gw.make_app(solr_url="http://stub", retriever=lambda v, k: [],
                       indexer=lambda d: 0, pinger=lambda: False)
     c = TestClient(app)

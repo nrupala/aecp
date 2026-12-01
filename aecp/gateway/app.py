@@ -8,6 +8,11 @@ Endpoints:
 - GET  /healthz     -> component health (Solr ping, embedder identity)
 - POST /v1/index    -> {"docs":[{"id","title","body"}...]} indexes into Solr
 - POST /v1/chat     -> {"question":"..."} -> RAG answer + sources
+
+Entry points: the ``aecp-gateway`` console script (pyproject) and the
+rendered ``aecp-gateway.service`` systemd unit both serve this app with
+uvicorn on 0.0.0.0 at AECP_GATEWAY_PORT (default 8847). The API has no
+authentication of its own; operators expose it only where that is intended.
 """
 
 from __future__ import annotations
@@ -35,6 +40,7 @@ _embedder: Embedder | None = None
 
 
 def get_embedder() -> Embedder:
+    """Return the cached gateway embedder, resolving it on first use from the configured preference and the Solr vector dimension."""
     global _embedder
     if _embedder is None:
         _embedder = resolve_embedder(EMBEDDER_PREF, solr_io.DIMENSION)
@@ -130,6 +136,7 @@ app = make_app()
 
 
 def serve() -> None:
+    """Serve the gateway FastAPI app with uvicorn on all interfaces at the configured gateway port."""
     import uvicorn
 
     uvicorn.run(app, host="0.0.0.0", port=GATEWAY_PORT)

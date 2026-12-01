@@ -9,19 +9,23 @@ from aecp.aimesh import solr_io
 
 class StubResponse:
     def __init__(self, ok=True, status_code=200, payload=None):
+        """Store the stubbed ok flag, status code and JSON payload for a fake Solr response."""
         self.ok = ok
         self.status_code = status_code
         self._payload = payload or {}
 
     def json(self):
+        """Return the stubbed JSON payload."""
         return self._payload
 
     @property
     def text(self) -> str:
+        """Return the stubbed payload serialised as JSON text."""
         return json.dumps(self._payload)
 
 
 def test_field_type_payload_hnsw():
+    """Check the field-type payload uses DenseVectorField with dimension 512 and omits the knn arguments removed in Solr 10."""
     p = solr_io.field_type_payload(512)
     ft = p["add-field-type"]
     assert ft["class"] == "solr.DenseVectorField"
@@ -32,6 +36,7 @@ def test_field_type_payload_hnsw():
 
 
 def test_create_collection_calls(monkeypatch):
+    """Check collection creation calls the collections admin endpoint and the schema endpoint and reports dimension 512."""
     calls = []
 
     def fake_get(url, **kw):
@@ -51,6 +56,7 @@ def test_create_collection_calls(monkeypatch):
 
 
 def test_index_docs_posts_payload(monkeypatch):
+    """Check indexing posts the documents to the update/json/docs endpoint with commit=true and returns the document count."""
     captured = {}
 
     def post(url, **kw):
@@ -68,6 +74,7 @@ def test_index_docs_posts_payload(monkeypatch):
 
 
 def test_knn_query_format(monkeypatch):
+    """Check the kNN query body uses a match-all query with a knn filter for vector_512 at topK 3 embedding the vector, and returns the response documents."""
     captured = {}
 
     def post(url, **kw):
@@ -86,6 +93,7 @@ def test_knn_query_format(monkeypatch):
 
 
 def test_knn_query_error_raises():
+    """Check a failed kNN query response raises RuntimeError reporting the knn query failure."""
     with pytest.raises(RuntimeError, match="knn query failed"):
         class _Err:
             ok = False

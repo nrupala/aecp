@@ -44,6 +44,7 @@ class OzoneConfig:
     extra: dict[str, str] = field(default_factory=dict)
 
     def catalog_kwargs(self) -> dict[str, str]:
+        """Return the catalog properties: SQLite URI, warehouse, pinned fsspec fileio, and the S3 endpoint, access key, secret key and region."""
         return {
             "uri": f"sqlite:///{self.catalog_db}",
             "warehouse": self.warehouse,
@@ -72,6 +73,7 @@ def make_catalog(config: OzoneConfig | None = None) -> Any:
 
 
 def ensure_namespace(catalog: Any, namespace: str = "telemetry") -> None:
+    """Create the catalog namespace, suppressing any error such as the namespace already existing."""
     with contextlib.suppress(Exception):
         catalog.create_namespace(namespace)
 
@@ -84,6 +86,7 @@ METRICS_SCHEMA_FIELDS = [
 
 
 def metrics_arrow_schema() -> pa.Schema:
+    """Return the Arrow metrics schema with non-nullable timestamp, host and float64 metric fields."""
     return pa.schema([
         pa.field("ts", pa.timestamp("us"), nullable=False),
         pa.field("host", pa.string(), nullable=False),
@@ -92,6 +95,7 @@ def metrics_arrow_schema() -> pa.Schema:
 
 
 def sample_metrics_table(count: int = 10, start_offset_s: int = 0) -> pa.Table:
+    """Build a sample metrics table of the given row count starting at 2026-09-10 12:00 plus the start offset, cycling four ae-node hosts with metric values rising by 0.5 per row."""
     base = datetime(2026, 9, 10, 12, 0, 0)
     import datetime as _dt
 
@@ -107,12 +111,14 @@ def sample_metrics_table(count: int = 10, start_offset_s: int = 0) -> pa.Table:
 
 
 def format_version(table: Any) -> str:
+    """Return the table metadata's Iceberg format version as text."""
     return str(table.metadata.format_version)
 
 
 def create_metrics_table(catalog: Any, namespace: str = "telemetry",
                          table_name: str = "metrics",
                          format_version: int = 2) -> Any:
+    """Drop any existing table of that name, then create the metrics table with the three-field Iceberg schema and the requested format version."""
     from pyiceberg.schema import Schema
     from pyiceberg.types import DoubleType, NestedField, StringType, TimestampType
 
@@ -131,6 +137,7 @@ def create_metrics_table(catalog: Any, namespace: str = "telemetry",
 
 
 def append_and_count(table: Any, arrow_table: pa.Table) -> dict[str, int]:
+    """Append an Arrow table to the Iceberg table and return the total row count and snapshot count after the append."""
     table.append(arrow_table)
     return {"rows": table.scan().to_arrow().num_rows,
             "snapshots": len(table.snapshots())}
@@ -181,6 +188,7 @@ def time_travel_rows(table: Any, snapshot_index: int = 0) -> pa.Table:
 
 
 def current_rows(table: Any) -> pa.Table:
+    """Return all current rows of the table as an Arrow table from a full scan."""
     return table.scan().to_arrow()
 
 

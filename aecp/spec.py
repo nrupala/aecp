@@ -159,6 +159,7 @@ class Component:
 
 def _c(name: str, layer: Layer, unit: str, ports: tuple[int, ...], health: str | None,
        mem: str, desc: str) -> Component:
+    """Construct a Component from the positional shorthand fields used in the component registry."""
     return Component(name, layer, unit, ports, health, mem, desc)
 
 

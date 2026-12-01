@@ -19,6 +19,7 @@ DIMENSION = 512
 def field_type_payload(dimension: int = DIMENSION) -> dict[str, Any]:
     # Solr 10 DenseVectorField: vectorDimension is the only init argument
     # (knn/distanceFunction/knnAlgorithm were removed from the type schema)
+    """Build the Solr schema payload that adds the KnnVector DenseVectorField type for the given dimension."""
     return {
         "add-field-type": {
             "name": "KnnVector",
@@ -29,6 +30,7 @@ def field_type_payload(dimension: int = DIMENSION) -> dict[str, Any]:
 
 
 def field_payload(dimension: int = DIMENSION) -> dict[str, Any]:
+    """Build the Solr schema payload that adds the stored, indexed, single-valued vector field using the KnnVector type."""
     return {
         "add-field": {
             "name": VECTOR_FIELD,
@@ -84,6 +86,7 @@ def index_docs(solr_url: str, collection: str,
 def knn_query(solr_url: str, collection: str, vector: list[float],
               top_k: int = 5, fl: str = "id,title,score",
               timeout: float = 30.0) -> list[dict[str, Any]]:
+    """Run a Solr kNN query for the vectors nearest the given vector and return the response documents, raising RuntimeError on HTTP failure."""
     body = {
         "query": "*:*",
         "filter": [f"{{!knn f={VECTOR_FIELD} topK={top_k}}}{json.dumps(vector)}"],
@@ -99,6 +102,7 @@ def knn_query(solr_url: str, collection: str, vector: list[float],
 
 def keyword_query(solr_url: str, collection: str, text: str,
                   top_k: int = 5, timeout: float = 30.0) -> list[dict[str, Any]]:
+    """Query Solr's select handler for documents whose body matches the text and return the response documents, raising RuntimeError on HTTP failure."""
     r = requests_get(
         f"{solr_url}/solr/{collection}/select",
         params={"q": f"body:{text}", "rows": top_k, "wt": "json"},
@@ -111,6 +115,7 @@ def keyword_query(solr_url: str, collection: str, text: str,
 
 
 def ping(solr_url: str, collection: str = "aecp_docs", timeout: float = 5.0) -> bool:
+    """Return True when the Solr ping handler for the collection answers OK, and False on any error."""
     try:
         r = requests_get(f"{solr_url}/solr/{collection}/admin/ping",
                          params={"wt": "json"}, timeout=timeout)
@@ -122,9 +127,11 @@ def ping(solr_url: str, collection: str = "aecp_docs", timeout: float = 5.0) -> 
 # thin wrappers so tests can stub transport in one place
 def requests_get(url: str, **kw: Any) -> Any:
 
+    """Delegate to requests.get with the given URL and keyword arguments; the single transport stub point for tests."""
     return requests.get(url, **kw)
 
 
 def requests_post(url: str, **kw: Any) -> Any:
 
+    """Delegate to requests.post with the given URL and keyword arguments; the single transport stub point for tests."""
     return requests.post(url, **kw)

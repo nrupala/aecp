@@ -15,6 +15,7 @@ from aecp.storage import iceberg_io  # noqa: E402
 
 
 def make_local_config(tmp_path: pathlib.Path) -> iceberg_io.OzoneConfig:
+    """Build an OzoneConfig backed by a temporary file warehouse and catalog database, using a test-only fixture secret."""
     return iceberg_io.OzoneConfig(
         s3_endpoint="http://127.0.0.1:9878",
         warehouse=f"file://{tmp_path.as_posix()}/warehouse/",
@@ -24,6 +25,7 @@ def make_local_config(tmp_path: pathlib.Path) -> iceberg_io.OzoneConfig:
 
 
 def test_full_lifecycle(tmp_path):
+    """Check two appends grow the table to 15 rows and two snapshots, time travel returns the first ten rows, and a full scan returns all 15 rows."""
     cfg = make_local_config(tmp_path)
     catalog = iceberg_io.make_catalog(cfg)
     iceberg_io.ensure_namespace(catalog, "telemetry")
@@ -45,6 +47,7 @@ def test_full_lifecycle(tmp_path):
 
 
 def test_snapshot_freeze(tmp_path):
+    """Check freezing to the newest snapshot expires one of two snapshots while keeping all 15 current rows."""
     cfg = make_local_config(tmp_path)
     catalog = iceberg_io.make_catalog(cfg)
     iceberg_io.ensure_namespace(catalog, "telemetry")
@@ -60,6 +63,7 @@ def test_snapshot_freeze(tmp_path):
 
 
 def test_format_version_property(tmp_path):
+    """Check a newly created metrics table reports format version 2 or 3."""
     cfg = make_local_config(tmp_path)
     catalog = iceberg_io.make_catalog(cfg)
     iceberg_io.ensure_namespace(catalog, "telemetry")
@@ -69,6 +73,7 @@ def test_format_version_property(tmp_path):
 
 
 def test_demo_end_to_end(tmp_path):
+    """Check the demo report shows 15 current rows, at least one expired snapshot, ten time-travel rows, and a file:// table location."""
     cfg = make_local_config(tmp_path)
     report = iceberg_io.demo(cfg)
     assert report["second_append"]["rows"] == 15

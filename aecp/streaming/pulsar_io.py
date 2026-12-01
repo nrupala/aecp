@@ -24,6 +24,7 @@ else:
 
 
 def require_client() -> None:
+    """Raise RuntimeError with install guidance when the pulsar client package is not installed."""
     if pulsar is None:
         raise RuntimeError(
             "pulsar-client is not installed. Install with: pip install aecp[streaming]. "

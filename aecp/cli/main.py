@@ -28,6 +28,7 @@ from aecp.spec import deployment_components, port_conflicts, sla_targets
 
 
 def _repo_root() -> Path:
+    """Walk up from this file to the first ancestor containing pyproject.toml, falling back to the current working directory."""
     here = Path(__file__).resolve()
     for parent in here.parents:
         if (parent / "pyproject.toml").exists():
@@ -36,6 +37,7 @@ def _repo_root() -> Path:
 
 
 def _linux_guard() -> int:
+    """Return 1 with an error message on non-Linux hosts, otherwise return 0."""
     if platform.system() != "Linux":
         print("error: this command runs on Linux hosts only "
               "(dev machines use: aecpctl plan / selftest / benchmark)", file=sys.stderr)
@@ -44,6 +46,7 @@ def _linux_guard() -> int:
 
 
 def cmd_plan(args: argparse.Namespace) -> int:
+    """Render the systemd unit catalog, writing unit files when a directory is given, and print the component count and port conflicts."""
     units = render_units()
     if args.dir:
         d = args.dir
@@ -60,6 +63,7 @@ def cmd_plan(args: argparse.Namespace) -> int:
 
 
 def cmd_apply(_args: argparse.Namespace) -> int:
+    """Install the rendered units on a Linux host via aecpd.apply and print each written path."""
     if (rc := _linux_guard()) != 0:
         return rc
     written = aecpd.apply()
@@ -69,6 +73,7 @@ def cmd_apply(_args: argparse.Namespace) -> int:
 
 
 def cmd_start(_args: argparse.Namespace) -> int:
+    """Enable and start the aecp.target systemd target on a Linux host."""
     if (rc := _linux_guard()) != 0:
         return rc
     aecpd._run(["systemctl", "enable", "--now", "aecp.target"])
@@ -76,6 +81,7 @@ def cmd_start(_args: argparse.Namespace) -> int:
 
 
 def cmd_stop(_args: argparse.Namespace) -> int:
+    """Stop aecp.target on a Linux host, then stop each rendered service unit except the slice and the target."""
     if (rc := _linux_guard()) != 0:
         return rc
     aecpd._run(["systemctl", "stop", "aecp.target"], check=False)
@@ -86,6 +92,7 @@ def cmd_stop(_args: argparse.Namespace) -> int:
 
 
 def cmd_purge(_args: argparse.Namespace) -> int:
+    """Remove all AECP units via aecpd.purge on a Linux host and print a confirmation."""
     if (rc := _linux_guard()) != 0:
         return rc
     aecpd.purge()
@@ -94,6 +101,7 @@ def cmd_purge(_args: argparse.Namespace) -> int:
 
 
 def cmd_status(_args: argparse.Namespace) -> int:
+    """Print the systemd state of each AECP unit on a Linux host."""
     if (rc := _linux_guard()) != 0:
         return rc
     for unit, state in aecpd.status().items():
@@ -102,6 +110,7 @@ def cmd_status(_args: argparse.Namespace) -> int:
 
 
 def cmd_health(args: argparse.Namespace) -> int:
+    """Print PASS or FAIL per component from aecpd health checks (or the AECP_HOST_URLS fallback off Linux) and return 1 when any component fails."""
     import os
 
     if platform.system() != "Linux":
@@ -125,6 +134,7 @@ def cmd_health(args: argparse.Namespace) -> int:
 
 
 def cmd_benchmark(args: argparse.Namespace) -> int:
+    """Run the memory-plane benchmark, print its JSON report, and return 1 when Arrow IPC throughput is below the SLA target."""
     from aecp.memory import bench
 
     report = bench.run(rows=args.rows)
@@ -138,12 +148,14 @@ def cmd_benchmark(args: argparse.Namespace) -> int:
 
 
 def cmd_selftest(_args: argparse.Namespace) -> int:
+    """Run the repository pytest suite excluding integration tests, exiting with pytest's status."""
     import pytest
 
     raise SystemExit(pytest.main(["-m", "not integration", str(_repo_root())]))
 
 
 def cmd_versions(_args: argparse.Namespace) -> int:
+    """Print deploy/versions.env when it exists, otherwise a fallback line naming the library version."""
     env_file = _repo_root() / "deploy" / "versions.env"
     if env_file.exists():
         print(env_file.read_text(encoding="utf-8"), end="")
@@ -153,6 +165,7 @@ def cmd_versions(_args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Build the aecpctl argument parser with every subcommand wired to its handler function."""
     p = argparse.ArgumentParser(prog="aecpctl", description="AECP control plane")
     p.add_argument("--version", action="version", version=f"aecpctl {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
@@ -180,6 +193,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse the given arguments and dispatch to the selected subcommand handler, returning its exit code."""
     parser = build_parser()
     args = parser.parse_args(argv)
     func: Callable[[argparse.Namespace], int] = args.func

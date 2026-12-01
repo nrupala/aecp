@@ -22,6 +22,7 @@ from aecp.memory.fabric import make_batch
 
 
 def _ipc_stream_gbps(rows: int, columns: int, trials: int = 5) -> float:
+    """Measure Arrow IPC stream write-plus-read throughput in GB/s over repeated trials on a generated batch."""
     batch = make_batch(rows, columns)
     payload_bytes = batch.num_rows * columns * 8
     t0 = time.perf_counter()
@@ -38,6 +39,7 @@ def _ipc_stream_gbps(rows: int, columns: int, trials: int = 5) -> float:
 
 
 def _json_roundtrip_gbps(rows: int, columns: int, trials: int = 2) -> float:
+    """Measure JSON encode-plus-decode throughput in GB/s for rows of a generated batch."""
     import json as _json
 
     batch = make_batch(rows, columns)
@@ -56,6 +58,7 @@ def _json_roundtrip_gbps(rows: int, columns: int, trials: int = 2) -> float:
 
 
 def _slice_latency_ms(rows: int, trials: int = 200) -> float:
+    """Measure the average latency in milliseconds of taking a ten-row slice from the middle of a generated batch."""
     batch = make_batch(rows)
     t0 = time.perf_counter()
     for _ in range(trials):
@@ -64,6 +67,7 @@ def _slice_latency_ms(rows: int, trials: int = 200) -> float:
 
 
 def run(rows: int = 2_000_000, columns: int = 4) -> dict[str, Any]:
+    """Run all memory-plane measurements and return the report with platform details, throughput figures, slice latencies and the O(1) ratio."""
     rows = min(rows, 4_000_000)
     report: dict[str, Any] = {
         "benchmark": "aecp.memory.bench",

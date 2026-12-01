@@ -8,6 +8,7 @@ from aecp.aimesh.embed import (
 
 
 def test_dimension_and_norm():
+    """Check an embedding from the 512-dimension embedder has length 512 and approximately unit L2 norm."""
     emb = FeatureHashingEmbedder(512)
     v = emb.embed("Apache Pulsar provides durable messaging")
     assert len(v) == 512
@@ -15,12 +16,14 @@ def test_dimension_and_norm():
 
 
 def test_deterministic():
+    """Check embedding the same text twice yields identical vectors."""
     emb = FeatureHashingEmbedder(512)
     text = "Ozone object store scales past billions of files"
     assert emb.embed(text) == emb.embed(text)
 
 
 def test_similarity_ordering():
+    """Check a durability-related text scores higher cosine similarity to the query than an unrelated dashboard text."""
     emb = FeatureHashingEmbedder(512)
     q = emb.embed("how does pulsar handle message durability")
     near = emb.embed("pulsar provides durable message storage with acknowledgment")
@@ -29,6 +32,7 @@ def test_similarity_ordering():
 
 
 def test_unrelated_not_identical():
+    """Check the cosine similarity between two unrelated texts stays below 0.5."""
     emb = FeatureHashingEmbedder(512)
     a = emb.embed("streaming ingestion")
     b = emb.embed("notebook dashboards")
@@ -36,12 +40,14 @@ def test_unrelated_not_identical():
 
 
 def test_resolve_prefers_hashing_without_singa():
+    """Check auto resolution returns a 512-dimension embedder named for feature-hashing or singa."""
     emb = resolve_embedder("auto", 512)
     assert emb.name().startswith("feature-hashing-") or emb.name() == "singa"
     assert emb.dimension() == 512
 
 
 def test_explicit_singa_raises_with_adr_reference_when_unavailable():
+    """Check explicit singa resolution raises RuntimeError mentioning ADR-0002 when singa is absent, and returns the singa embedder when it is present."""
     import pytest
 
     try:

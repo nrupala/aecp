@@ -73,10 +73,12 @@ def json_baseline_bytes(batch: pa.RecordBatch) -> bytes:
 
 
 def as_table(batch: pa.RecordBatch) -> pa.Table:
+    """Convert a single record batch into an Arrow table."""
     return pa.Table.from_batches([batch])
 
 
 def record_overhead_report(batch: pa.RecordBatch) -> dict[str, Any]:
+    """Return the batch's row and column counts plus its IPC and JSON byte sizes and the JSON-to-IPC ratio."""
     ipc_bytes = len(serialize_batch(batch))
     json_bytes = len(json_baseline_bytes(batch))
     return {

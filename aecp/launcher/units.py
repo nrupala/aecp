@@ -67,6 +67,7 @@ _UNIT_ORDER = [
 def _svc(comp: Component, after: str, jenv: str, env_lines: str,
          exec_start: str, exec_stop: str | None, workdir: str,
          service_type: str = "simple") -> str:
+    """Render one systemd service unit for a component with its slice, memory cap, restart policy, environment lines and exec lines."""
     body = (
         "[Unit]\n"
         f"Description={comp.name} (AECP L{comp.layer.value})\n"
@@ -265,4 +266,5 @@ def render_units(paths: Paths | None = None,
 
 
 def unit_order() -> list[str]:
+    """Return the fixed component start-order list used for the target's wants."""
     return _UNIT_ORDER

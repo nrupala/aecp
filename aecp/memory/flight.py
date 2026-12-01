@@ -27,6 +27,7 @@ except ImportError as exc:  # pragma: no cover - pyarrow without flight extras
 
 class AecpFlightServer(fl.FlightServerBase):  # type: ignore[misc]
     def __init__(self, host: str = "127.0.0.1", port: int = 8815):
+        """Initialise the Flight server at a grpc+tcp location for the host and port, with no table stored and a zero put counter."""
         location = f"grpc+tcp://{host}:{port}"
         super().__init__(location)
         self._host = host
@@ -36,12 +37,14 @@ class AecpFlightServer(fl.FlightServerBase):  # type: ignore[misc]
         self._puts = 0
 
     def do_put(self, context, descriptor, reader, writer):  # type: ignore[no-untyped-def]
+        """Read the uploaded Arrow table, store it as the latest table under the lock, and increment the put counter."""
         table = reader.read_all()
         with self._lock:
             self._table = table
             self._puts += 1
 
     def do_get(self, context, ticket):  # type: ignore[no-untyped-def]
+        """Return a stream for the count ticket (a one-row row-count table) or the last ingested table, raising FlightUnavailableError when the requested table does not exist."""
         token = ticket.ticket.decode("utf-8")
         with self._lock:
             if token == "count":
@@ -54,9 +57,11 @@ class AecpFlightServer(fl.FlightServerBase):  # type: ignore[misc]
         return fl.RecordBatchStream(t)
 
     def list_flights(self, context, criteria):  # type: ignore[no-untyped-def]
+        """Yield FlightInfo for the last ticket only."""
         yield self._flight("last")
 
     def _flight(self, token: str):  # type: ignore[no-untyped-def]
+        """Build FlightInfo for a token from the stored table's schema, endpoint, byte size and row count, or empty and zero values when no table is stored."""
         return fl.FlightInfo(
             self._table.schema if self._table else pa.schema([]),
             fl.FlightEndpoint(
@@ -70,16 +75,19 @@ class AecpFlightServer(fl.FlightServerBase):  # type: ignore[misc]
 
     @property
     def _location(self):  # type: ignore[no-untyped-def]
+        """Return the grpc+tcp Flight location for this server's host and port."""
         return fl.Location.for_grpc_tcp(self._host, self._port)
 
 
 def ticket_for(token: str):  # type: ignore[no-untyped-def]
+    """Create an Arrow Flight ticket encoding the given token as UTF-8 bytes."""
     import pyarrow.flight as _fl
 
     return _fl.Ticket(token.encode("utf-8"))
 
 
 def serve(host: str, port: int, max_threads: int = 4) -> None:
+    """Create an AecpFlightServer for the host and port and serve requests."""
     server = AecpFlightServer(host, port)
     server.serve()
 
@@ -102,6 +110,7 @@ def client_roundtrip(host: str, port: int, rows: int = 100_000) -> dict[str, int
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Parse Flight server arguments, run the roundtrip test or serve when requested, and otherwise print help and return 2."""
     ap = argparse.ArgumentParser(description="AECP Arrow Flight server")
     ap.add_argument("--serve", action="store_true")
     ap.add_argument("--host", default="127.0.0.1")

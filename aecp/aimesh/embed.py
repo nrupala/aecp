@@ -24,9 +24,15 @@ _TOKEN_RE = re.compile(r"[a-z0-9]+")
 
 
 class Embedder(Protocol):
-    def embed(self, text: str) -> list[float]: ...
-    def dimension(self) -> int: ...
-    def name(self) -> str: ...
+    def embed(self, text: str) -> list[float]:
+        """Return the embedding vector for the given text."""
+        ...
+    def dimension(self) -> int:
+        """Return the dimensionality of the vectors this embedder produces."""
+        ...
+    def name(self) -> str:
+        """Return the backend name identifying this embedder."""
+        ...
 
 
 @dataclass(frozen=True)
@@ -37,10 +43,12 @@ class FeatureHashingEmbedder:
     seed: bytes = b"aecp-fh-v1"
 
     def _tokens(self, text: str) -> list[str]:
+        """Split lowercased text into alphanumeric unigram tokens plus adjacent-token bigrams."""
         toks = _TOKEN_RE.findall(text.lower())
         return toks + [f"{a}_{b}" for a, b in zip(toks, toks[1:], strict=False)]
 
     def _slot(self, token: str) -> tuple[int, float]:
+        """Map a token to a dimension slot and a +1 or -1 sign derived from its blake2b digest keyed by the seed."""
         digest = hashlib.blake2b(token.encode("utf-8"), digest_size=8,
                                  person=self.seed).digest()
         idx = int.from_bytes(digest, "little") % self.dim
@@ -48,6 +56,7 @@ class FeatureHashingEmbedder:
         return idx, sign
 
     def embed(self, text: str) -> list[float]:
+        """Embed text by adding each token's signed hash into its slot, then L2-normalize and round to six decimal places."""
         vec = [0.0] * self.dim
         for token in self._tokens(text):
             idx, sign = self._slot(token)
@@ -56,9 +65,11 @@ class FeatureHashingEmbedder:
         return [round(v / norm, 6) for v in vec]
 
     def dimension(self) -> int:
+        """Return the configured embedding dimension."""
         return self.dim
 
     def name(self) -> str:
+        """Return the feature-hashing backend name including its dimension."""
         return f"feature-hashing-{self.dim}"
 
 
@@ -66,6 +77,7 @@ class SingaEmbedder:
     """SINGA-backed embedder for platforms where singa wheels exist (ADR-0002)."""
 
     def __init__(self, dim: int = 512):
+        """Import Apache SINGA or raise RuntimeError citing ADR-0002, and store the module and configured dimension."""
         try:
             import singa  # type: ignore[import-not-found]
         except ImportError as exc:
@@ -77,15 +89,18 @@ class SingaEmbedder:
         self._dim = dim
 
     def embed(self, text: str) -> list[float]:
+        """Raise NotImplementedError, because the SINGA embedding pipeline must be configured per cloud profile (ADR-0002)."""
         raise NotImplementedError(
             "SINGA embedding pipeline must be configured per cloud profile; "
             "see docs/adr/ADR-0002-neural-adapter.md"
         )
 
     def dimension(self) -> int:
+        """Return the configured SINGA embedding dimension."""
         return self._dim
 
     def name(self) -> str:
+        """Return the SINGA backend name."""
         return "singa"
 
 
@@ -102,6 +117,7 @@ def resolve_embedder(preferred: str = "auto", dim: int = 512) -> Embedder:
 
 
 def cosine(a: list[float], b: list[float]) -> float:
+    """Return the cosine similarity of two vectors, or 0.0 when either vector has zero norm."""
     num = sum(x * y for x, y in zip(a, b, strict=False))
     da = math.sqrt(sum(x * x for x in a))
     db = math.sqrt(sum(y * y for y in b))
